@@ -1,0 +1,46 @@
+name: Validate webhook examples on the contributor fork
+on:
+  push:
+    branches: [ci/verify-webhook-example]
+permissions:
+  contents: read
+jobs:
+  examples:
+    if: github.repository == 'lokesh0186/prometheus-operator'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Check named ports and the version label control
+        run: |
+          python -m pip install --no-compile iac-guard-v==1.0.4 PyYAML==6.0.5 jsonnet==0.22.0
+          python .github/example-check/ports.py .
+      - name: Check the generated admission webhook transport
+        run: |
+          python .github/example-check/reproduce.py .
+          python - <<'PY'
+          import yaml
+          from pathlib import Path
+          monitor = yaml.safe_load(Path('example/admission-webhook/service-monitor.yaml').read_text())
+          assert monitor['spec']['endpoints'][0]['scheme'] == 'https'
+          PY
+  project:
+    if: github.repository == 'lokesh0186/prometheus-operator'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.27'
+      - name: Generate project files and check for drift
+        run: make generate && git diff --exit-code
+      - name: Run project linters
+        run: make check

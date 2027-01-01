@@ -1,0 +1,28 @@
+apiVersion: iac-guard-v.io/v1alpha1
+kind: InfrastructureContract
+metadata:
+  name: operator-example-metrics
+spec:
+  artifactClass: kubernetes_rendered
+  subjects:
+    include:
+      identities:
+        - monitoring.coreos.com/v1/ServiceMonitor/default/prometheus-operator
+        - monitoring.coreos.com/v1/ServiceMonitor/default/prometheus-operator-admission-webhook
+    cardinality:
+      min: 2
+      max: 2
+  responsibility:
+    class: PROJECT_MANAGED
+    reason: Both example monitors should retain their named ports when only the Service version labels change.
+  expect:
+    - id: metrics-port
+      property:
+        namespace: iac_guard_v
+        id: IACGV_PROM_SERVICEMONITOR_RESOLVES_SERVICE_PORT_V1
+        version: "1"
+      parameters:
+        endpoint_index: 0
+      relationCardinality:
+        targetMin: 2
+        targetMax: 2
